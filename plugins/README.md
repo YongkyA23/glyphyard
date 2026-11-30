@@ -6,10 +6,13 @@ needed them closes).
 
 | Folder | App | Tech | Min version |
 |---|---|---|---|
-| `photoshop-uxp/` | Photoshop | UXP, manifest v5 | 23.3 (2022) |
 | `indesign-uxp/` | InDesign | UXP, manifest v5 | 18.5 (2023) |
-| `cep/` | Illustrator, and Photoshop/InDesign without Creative Cloud | CEP 11 panel + ExtendScript (one source, built as `com.typeshelf.{illustrator,photoshop,indesign}`) | AI 26, PS 23, ID 17 (2022) |
+| `cep/` | Illustrator, Photoshop, and InDesign without Creative Cloud | CEP 11 panel + ExtendScript (one source, built as `com.typeshelf.{illustrator,photoshop,indesign}`) | AI 26, PS 23, ID 17 (2022) |
 | `shared/` | all | `typeshelf-client.js` (bridge client + panel logic), `index.html` (panel) | |
+
+Photoshop used to get a UXP plug-in too. Creative Cloud's installer listed it as installed, but it never showed up
+in Photoshop 2024/2025 on macOS, so Photoshop now gets the CEP extension everywhere. Its panel starts with the app
+(`StartOn`), as Illustrator's does.
 
 `build.ts` copies `shared/` into each plug-in. Each `main.js` only knows how to list documents, read their
 fonts and listen for document events; everything else lives in `shared/typeshelf-client.js`.
@@ -43,6 +46,9 @@ preflight too.
 
 Events only trigger a re-sync: the panel diffs the open documents against what it already told Glyphyard,
 sends `open` for new ones and `close` for vanished ones. "Check this document" re-sends the active document.
+Pairing needs no click in the panel: when the plug-in finds Glyphyard and isn't paired, it asks once per session
+(Glyphyard comes to the front with an Allow prompt). After a decline or no answer within 60 s, the panel's "Pair with
+Glyphyard" button asks again; a 409 (another app's prompt is open) is retried on the next 15 s tick.
 While Glyphyard isn't running the panel retries every 15 s; while connected it sends an authenticated ping
 every 15 s as a heartbeat, and re-sends all its open documents when the ping reports fewer documents than it
 sent (Glyphyard restarted, or closed them).
@@ -59,8 +65,9 @@ that no re-sent document claims within 60 s are turned off once none of the apps
 ## Build and check
 
 ```sh
-bun plugins/build.ts               # → plugins/dist/typeshelf-{photoshop,indesign}.ccx, com.typeshelf.{illustrator,photoshop,indesign}/
+bun plugins/build.ts               # → plugins/dist/typeshelf-indesign.ccx, com.typeshelf.{illustrator,photoshop,indesign}/
 bunx -p typescript tsc -p plugins  # type-checks the plug-in JS (JSDoc + checkJs)
+bun plugins/check-autopair.ts      # the panel pairs without a click, once per session, retrying a 409
 cargo run -p typeshelf-adobe-bridge --example fake_host   # bridge without the desktop app: approves every pairing
 ```
 
@@ -69,21 +76,21 @@ package the staged folder with the UXP Developer Tool ("Package") instead.
 
 ## Installing by hand
 
-### Photoshop / InDesign (UXP `.ccx`)
+### InDesign (UXP `.ccx`)
 
 Double-click the `.ccx` (Creative Cloud desktop installs it), or run the Unified Plugin Installer Agent:
 
 - Windows:
-  `"C:\Program Files\Common Files\Adobe\Adobe Desktop Common\RemoteComponents\UPI\UnifiedPluginInstallerAgent\UnifiedPluginInstallerAgent.exe" /install "C:\path\to\typeshelf-photoshop.ccx"`
+  `"C:\Program Files\Common Files\Adobe\Adobe Desktop Common\RemoteComponents\UPI\UnifiedPluginInstallerAgent\UnifiedPluginInstallerAgent.exe" /install "C:\path\to\typeshelf-indesign.ccx"`
 - macOS:
-  `"/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install /path/to/typeshelf-photoshop.ccx`
+  `"/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install /path/to/typeshelf-indesign.ccx`
 
-Restart the app, then open Plugins → Glyphyard and press "Pair with Glyphyard".
+Restart InDesign; the plug-in asks Glyphyard to pair on its own (Allow it there). The panel is under Plugins → Glyphyard.
 
-### Illustrator, or Photoshop/InDesign without Creative Cloud (CEP)
+### Illustrator, Photoshop, or InDesign without Creative Cloud (CEP)
 
 Adobe apps installed without the Creative Cloud desktop app have no Unified Plugin Installer Agent, so
-Photoshop and InDesign get the CEP extension instead. Copy `dist/com.typeshelf.<app>/` (app = illustrator,
+InDesign gets the CEP extension instead. Illustrator and Photoshop always use it. Copy `dist/com.typeshelf.<app>/` (app = illustrator,
 photoshop or indesign) into the per-user CEP extensions folder:
 
 - Windows: `%APPDATA%\Adobe\CEP\extensions\com.typeshelf.<app>`
@@ -116,10 +123,10 @@ Implemented in `crates/adobe-bridge/src/install.rs` (`detect_apps()`, `install(a
 | | Windows | macOS |
 |---|---|---|
 | Detect app versions | folders `%ProgramFiles%\Adobe\Adobe {Photoshop,Illustrator,InDesign} <year>` | folders `/Applications/Adobe {Photoshop,Illustrator,InDesign} <year>` |
-| Installed? | the CEP folder below has `CSXS\manifest.xml`, or (Photoshop/InDesign) `UPIA /list all` lists "Glyphyard for Photoshop" / "Glyphyard for InDesign" (or the pre-rename "Typeshelf for …") | same with `--list all` |
-| Install Photoshop/InDesign, UPIA present | `UPIA /install <dist>\typeshelf-<app>.ccx`, then `/list all` to confirm | `UPIA --install <dist>/typeshelf-<app>.ccx`, then `--list all` |
-| Install Illustrator, or Photoshop/InDesign without UPIA | replace `%APPDATA%\Adobe\CEP\extensions\com.typeshelf.<app>` with `<dist>\com.typeshelf.<app>`; set `PlayerDebugMode` = `"1"` under `HKCU\Software\Adobe\CSXS.11` and `.12` | same folder under `~/Library/Application Support/Adobe/CEP/extensions`; `defaults write com.adobe.CSXS.{11,12} PlayerDebugMode 1` |
+| Installed? | the CEP folder below has `CSXS\manifest.xml`, or (InDesign) `UPIA /list all` lists "Glyphyard for InDesign" (or the pre-rename "Typeshelf for InDesign"); an old Photoshop UXP install counts as not installed, so Install moves it to CEP | same with `--list all` |
+| Install InDesign, UPIA present | `UPIA /install <dist>\typeshelf-<app>.ccx`, then `/list all` to confirm | `UPIA --install <dist>/typeshelf-<app>.ccx`, then `--list all` |
+| Install Illustrator or Photoshop, or InDesign without UPIA | replace `%APPDATA%\Adobe\CEP\extensions\com.typeshelf.<app>` with `<dist>\com.typeshelf.<app>`; set `PlayerDebugMode` = `"1"` under `HKCU\Software\Adobe\CSXS.11` and `.12` | same folder under `~/Library/Application Support/Adobe/CEP/extensions`; `defaults write com.adobe.CSXS.{11,12} PlayerDebugMode 1`; then remove any UXP install of that app (as below) so it doesn't run twice |
 | Remove | delete the CEP folder, and `UPIA /remove "Glyphyard for <App>"` (and the pre-rename "Typeshelf for <App>") for each name UPIA lists (`PlayerDebugMode` is left alone: other extensions may need it) | same with `--remove` |
 
 The Adobe app must be restarted after install/remove. UPIA ships with Creative Cloud desktop; without it,
-Photoshop/InDesign fall back to the CEP extension.
+InDesign falls back to the CEP extension.

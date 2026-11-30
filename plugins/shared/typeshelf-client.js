@@ -126,6 +126,7 @@ function typeshelfClient({ app, appVersion, transport, storage }) {
     async pair() {
       // The app shows a prompt and the bridge waits up to 60 s for the user.
       const res = await call("POST", "/v1/pair", { app, appVersion, clientId: clientId() }, 65000);
+      if (res.status === 409) throw new Error("Glyphyard is asking about another app; trying again shortly");
       if (res.status !== 200 || !res.json || !res.json.token) return false;
       store.setItem(tokenKey, res.json.token);
       return true;
@@ -162,6 +163,8 @@ function typeshelfPanel(client, host) {
   const reported = new Set();
   /** Set when Glyphyard may have forgotten our documents; the next sync re-sends every open document. */
   let reReport = false;
+  /** Ask to pair on our own while not paired; off once Glyphyard answered (see sync). */
+  let autoPair = true;
   /** The bridge closes an app's documents when it hasn't heard from it for 60 s and the app has quit. */
   const HEARTBEAT_MS = 15000;
   /** @type {Promise<unknown>} */
@@ -221,8 +224,26 @@ function typeshelfPanel(client, host) {
     log(`${doc.name}: ${parts.join("; ")}`);
   }
 
+  /** Asks Glyphyard to pair (it shows an Allow prompt). @returns {Promise<boolean>} */
+  async function pair() {
+    pairBtn.disabled = true;
+    statusEl.textContent = "Allow it in Glyphyard…";
+    try {
+      const ok = await client.pair(); // throws while another app's prompt is open: autoPair stays on
+      autoPair = false;
+      log(ok ? "Paired with Glyphyard" : "Pairing was declined");
+      return ok;
+    } finally {
+      pairBtn.disabled = false;
+    }
+  }
+
   async function sync() {
-    if (state !== "connected" && (await refresh()) !== "connected") return;
+    if (state !== "connected" && (await refresh()) !== "connected") {
+      // Pair without the panel, which nobody may ever open (UXP panels start hidden). Once per session: after a
+      // decline or no answer, the panel's button is the way to try again.
+      if (state !== "not_paired" || !autoPair || !(await pair()) || (await refresh()) !== "connected") return;
+    }
     const docs = await host.listDocuments();
     const ids = new Set(docs.map((d) => d.id));
     for (const [id, name] of [...tracked]) {
@@ -244,13 +265,7 @@ function typeshelfPanel(client, host) {
 
   pairBtn.addEventListener("click", () =>
     enqueue(async () => {
-      pairBtn.disabled = true;
-      statusEl.textContent = "Allow it in Glyphyard…";
-      try {
-        log((await client.pair()) ? "Paired with Glyphyard" : "Pairing was declined");
-      } finally {
-        pairBtn.disabled = false;
-      }
+      await pair();
       await refresh();
       await sync();
     }),

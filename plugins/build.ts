@@ -1,7 +1,7 @@
-// bun plugins/build.ts → plugins/dist/{typeshelf-photoshop.ccx, typeshelf-indesign.ccx,
+// bun plugins/build.ts → plugins/dist/{typeshelf-indesign.ccx,
 //   com.typeshelf.illustrator/, com.typeshelf.photoshop/, com.typeshelf.indesign/}
-// The CEP folders come from one source (plugins/cep); Photoshop and InDesign use theirs when Creative
-// Cloud's UXP installer isn't on the machine.
+// The CEP folders come from one source (plugins/cep). Illustrator and Photoshop always use theirs; InDesign
+// uses its CEP folder only when Creative Cloud's UXP installer isn't on the machine.
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -77,26 +77,29 @@ function zip(dir: string): Uint8Array {
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
-for (const app of ["photoshop", "indesign"]) {
+for (const app of ["indesign"]) {
   const staging = join(dist, ".stage", app);
   stage(`${app}-uxp`, staging);
   writeFileSync(join(dist, `typeshelf-${app}.ccx`), zip(staging));
 }
 rmSync(join(dist, ".stage"), { recursive: true, force: true });
 // CEP host code and the oldest version supported (CSXS 11): Illustrator 26, Photoshop 23, InDesign 17 — all 2022.
-const CEP = [
-  ["illustrator", "ILST", "26.0"],
-  ["photoshop", "PHXS", "23.0"],
-  ["indesign", "IDSN", "17.0"],
+// Photoshop reports PHXS, older/standard installs PHSP.
+const CEP: [string, string[], string][] = [
+  ["illustrator", ["ILST"], "26.0"],
+  ["photoshop", ["PHXS", "PHSP"], "23.0"],
+  ["indesign", ["IDSN"], "17.0"],
 ];
-for (const [app, host, min] of CEP) {
+for (const [app, hosts, min] of CEP) {
   const id = `com.typeshelf.${app}`;
   const dest = join(dist, id);
   stage("cep", dest);
   const manifest = join(dest, "CSXS", "manifest.xml");
   writeFileSync(
     manifest,
-    readFileSync(manifest, "utf8").replaceAll("{{ID}}", id).replaceAll("{{HOST}}", host).replaceAll("{{MIN}}", min),
+    readFileSync(manifest, "utf8")
+      .replaceAll("{{ID}}", id)
+      .replace("{{HOSTS}}", hosts.map((h) => `<Host Name="${h}" Version="[${min},99.9]" />`).join("\n      ")),
   );
 }
 console.log(`Built ${files(dist).length} files in ${dist}`);

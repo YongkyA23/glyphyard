@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Template: build.ts fills {{ID}}, {{HOST}} and {{MIN}} once per app (Illustrator, Photoshop, InDesign). -->
+<!-- Template: build.ts fills the ID and HOSTS placeholders once per app (Illustrator, Photoshop, InDesign). -->
 <ExtensionManifest Version="7.0" ExtensionBundleId="{{ID}}" ExtensionBundleVersion="0.1.0"
   ExtensionBundleName="Glyphyard" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
@@ -7,7 +7,7 @@
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
-      <Host Name="{{HOST}}" Version="[{{MIN}},99.9]" />
+      {{HOSTS}}
     </HostList>
     <LocaleList>
       <Locale Code="All" />

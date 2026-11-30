@@ -42,13 +42,22 @@ impl App {
         }
     }
 
-    /// The `.ccx` in `dist/` and the names the Unified Plugin Installer Agent lists it under (manifest `name`):
-    /// the current one, then the one from before the Typeshelf → Glyphyard rename (older installs).
-    fn uxp(self) -> Option<(&'static str, [&'static str; 2])> {
+    /// The `.ccx` in `dist/`. Photoshop gets the CEP extension everywhere: its UXP plug-in installed (the agent
+    /// listed it) but never showed up in Photoshop 2024/2025 on macOS, while CEP loads in Illustrator there.
+    fn uxp_ccx(self) -> Option<&'static str> {
         match self {
-            App::Photoshop => Some(("typeshelf-photoshop.ccx", ["Glyphyard for Photoshop", "Typeshelf for Photoshop"])),
-            App::Indesign => Some(("typeshelf-indesign.ccx", ["Glyphyard for InDesign", "Typeshelf for InDesign"])),
-            App::Illustrator => None,
+            App::Indesign => Some("typeshelf-indesign.ccx"),
+            App::Photoshop | App::Illustrator => None,
+        }
+    }
+
+    /// Names the Unified Plugin Installer Agent lists the UXP plug-in under (manifest `name`): the current one,
+    /// then the one from before the Typeshelf → Glyphyard rename. Photoshop's are older installs to clean up.
+    fn uxp_names(self) -> &'static [&'static str] {
+        match self {
+            App::Photoshop => &["Glyphyard for Photoshop", "Typeshelf for Photoshop"],
+            App::Indesign => &["Glyphyard for InDesign", "Typeshelf for InDesign"],
+            App::Illustrator => &[],
         }
     }
 
@@ -66,8 +75,9 @@ fn cep_installed(app: App) -> bool {
     cep_dir().is_some_and(|d| d.join(app.cep_id()).join("CSXS").join("manifest.xml").is_file())
 }
 
-/// Photoshop and InDesign get the UXP plug-in through Creative Cloud's installer when it is there; Adobe
-/// apps installed without the Creative Cloud desktop app don't have it, so they get the CEP extension.
+/// InDesign gets the UXP plug-in through Creative Cloud's installer when it is there; Adobe apps installed
+/// without the Creative Cloud desktop app don't have it, so they get the CEP extension, as do Illustrator and
+/// Photoshop. A Photoshop with only the old UXP plug-in counts as not installed, so Install moves it to CEP.
 pub fn detect_apps() -> Vec<AdobeApp> {
     let uxp_list = upia(&["list", "all"]).unwrap_or_default();
     App::ALL
@@ -76,21 +86,22 @@ pub fn detect_apps() -> Vec<AdobeApp> {
             app,
             label: app.label(),
             versions: versions(app),
-            installed: cep_installed(app) || app.uxp().is_some_and(|(_, names)| names.iter().any(|n| uxp_list.contains(n))),
+            installed: cep_installed(app)
+                || (app.uxp_ccx().is_some() && app.uxp_names().iter().any(|n| uxp_list.contains(n))),
         })
         .collect()
 }
 
 pub fn install(app: App, dist_dir: &Path) -> io::Result<()> {
-    match app.uxp() {
-        Some((ccx, names)) if upia_path().is_some_and(|p| p.is_file()) => {
+    match app.uxp_ccx() {
+        Some(ccx) if upia_path().is_some_and(|p| p.is_file()) => {
             let ccx = dist_dir.join(ccx);
             if !ccx.is_file() {
                 return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} not found", ccx.display())));
             }
             let out = upia(&["install", &ccx.to_string_lossy()])?;
             // The agent's exit code is not a reliable success signal, so check the result.
-            if !upia(&["list", "all"])?.contains(names[0]) {
+            if !upia(&["list", "all"])?.contains(app.uxp_names()[0]) {
                 return Err(io::Error::other(format!("Adobe plug-in installer: {}", out.trim())));
             }
             Ok(())
@@ -101,7 +112,9 @@ pub fn install(app: App, dist_dir: &Path) -> io::Result<()> {
                 fs::remove_dir_all(&dest)?;
             }
             copy_dir(&dist_dir.join(app.cep_id()), &dest)?;
-            enable_unsigned_cep()
+            enable_unsigned_cep()?;
+            // An old UXP install would run next to the CEP one and pair a second time.
+            remove_uxp(app)
         }
     }
 }
@@ -113,11 +126,14 @@ pub fn remove(app: App) -> io::Result<()> {
         Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
         _ => {} // PlayerDebugMode stays on: other unsigned extensions may rely on it.
     }
-    if let Some((_, names)) = app.uxp() {
-        let list = upia(&["list", "all"]).unwrap_or_default();
-        for name in names.into_iter().filter(|n| list.contains(n)) {
-            upia(&["remove", name])?;
-        }
+    remove_uxp(app)
+}
+
+/// Removes the UXP plug-in under each name the agent lists (nothing to do without the agent).
+fn remove_uxp(app: App) -> io::Result<()> {
+    let list = upia(&["list", "all"]).unwrap_or_default();
+    for name in app.uxp_names().iter().filter(|n| list.contains(*n)) {
+        upia(&["remove", name])?;
     }
     Ok(())
 }
