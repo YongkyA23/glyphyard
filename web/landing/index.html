@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glyphyard — every font you own, on when you need it</title>
+<meta name="description" content="A free, open-source font manager for Windows and macOS. Turn hundreds of fonts on in seconds, let it clean up after itself, and run your studio's fonts from one dashboard.">
+<meta property="og:title" content="Glyphyard — every font you own, on when you need it">
+<meta property="og:description" content="A free, open-source font manager for Windows and macOS, with a self-hosted dashboard for the studio.">
+<meta property="og:image" content="assets/library.png">
+<meta name="theme-color" content="#2547D0">
+<link rel="icon" href="assets/glyphyard-icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&family=Bebas+Neue&family=Caveat:wght@600&family=DM+Serif+Display:ital@0;1&family=Bricolage+Grotesque:wght@500;700&family=Space+Grotesk:wght@500&family=Syne:wght@800&family=Instrument+Serif:ital@0;1&family=Archivo+Black&display=swap">
+<style>
+:root {
+  --blue: #2547D0; --ink: #0A0A0A; --paper: #FFFFFF;
+  --stage: clamp(560px, 100svh, 920px);
+  --wrap: 1280px; --gut: clamp(20px, 5vw, 72px);
+  --f-fr: 'Fraunces', serif; --f-bb: 'Bebas Neue', sans-serif; --f-cv: 'Caveat', cursive;
+  --f-sy: 'Syne', sans-serif; --f-dm: 'DM Serif Display', serif; --f-sg: 'Space Grotesk', sans-serif;
+  --f-br: 'Bricolage Grotesque', sans-serif; --f-is: 'Instrument Serif', serif; --f-ab: 'Archivo Black', sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: 'Geist', system-ui, sans-serif; color: var(--ink); background: var(--paper); font-size: 17px; line-height: 1.55; overflow-x: clip; }
+a { color: inherit; }
+a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2, h3, p, ol, ul, figure { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gut); }
+.mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+.anim { will-change: transform, opacity; }
+@media (max-width: 720px) { .hide-sm { display: none !important; } }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 26px; border-radius: 999px; font-weight: 600; text-decoration: none; transition: background .15s, color .15s; }
+.btn-w { background: #FFFFFF; color: var(--blue); }
+.btn-w:hover { background: var(--ink); color: #FFFFFF; }
+.btn-o { border: 1.5px solid #FFFFFF; color: #FFFFFF; }
+.btn-o:hover { background: #FFFFFF; color: var(--blue); }
+.nv { text-decoration: none; padding: 12px 0; }
+.nv:hover { opacity: .7; }
+.gh { display: inline-flex; align-items: center; gap: 8px; }
+
+/* pinned scenes: a tall section with a sticky stage; with motion off they are ordinary sections */
+.pin { position: relative; }
+.stage { min-height: var(--stage); }
+.fixed-stage { height: var(--stage); overflow: hidden; position: relative; }
+.motion .pin { height: calc(var(--stage) + var(--run)); }
+.motion .pin > .stage { position: sticky; top: 0; }
+@media (max-width: 759px) {
+  .motion .pin.soft { height: auto; }
+  .motion .pin.soft > .stage { position: relative; }
+}
+
+h2.big { font-size: clamp(40px, 5vw, 72px); font-weight: 600; line-height: .95; letter-spacing: -0.045em; }
+
+/* ── hero ── */
+.hero { background: var(--blue); color: #FFFFFF; }
+.hero .stage { color: #FFFFFF; }
+.word { position: absolute; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; line-height: 1; white-space: nowrap; color: #FFFFFF; transition: color .25s; }
+.word.off { color: transparent; -webkit-text-stroke: 1.5px rgba(255,255,255,.6); }
+.word.dim { color: rgba(255,255,255,.3); cursor: default; }
+@media (max-width: 720px) { .word { margin-top: 70px; } .word.mid { display: none; } }
+.hero header { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding: 28px clamp(20px, 4vw, 56px); }
+.hero nav { display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: 15px; font-weight: 500; }
+.hero-copy { position: absolute; z-index: 2; left: clamp(20px, 6.6vw, 96px); right: clamp(20px, 4vw, 56px); bottom: clamp(48px, 10%, 88px); max-width: 820px; display: flex; flex-direction: column; gap: 26px; transform-origin: 0 100%; }
+.hero h1 { font-size: clamp(44px, 5.6vw, 80px); font-weight: 600; line-height: .95; letter-spacing: -0.045em; }
+.hero-copy p { max-width: 500px; font-size: 18px; line-height: 1.5; color: #E4E9FF; }
+.btns { display: flex; flex-wrap: wrap; gap: 12px; }
+.count { position: absolute; z-index: 2; right: 56px; bottom: 56px; font-size: 13px; color: #DCE3FF; }
+.shot { position: absolute; z-index: 3; left: 50%; top: 50%; width: min(1100px, 88%); border-radius: 14px; overflow: hidden; background: #FFFFFF; box-shadow: 0 50px 100px -40px rgba(0,0,0,.55); opacity: 0; pointer-events: none; transform: translate3d(-50%, -50%, 0); }
+.titlebar { height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: #FAFAF9; border-bottom: 1px solid #E7E5E4; font-size: 13px; color: #44403C; }
+
+/* ── speed ── */
+.speed .stage { display: flex; flex-direction: column; justify-content: center; padding: 64px 0; }
+.speed h2 { font-size: clamp(44px, 6.4vw, 96px); font-weight: 600; line-height: .92; letter-spacing: -0.05em; }
+.lit { margin-top: clamp(32px, 4vw, 56px); max-width: 1040px; font-size: clamp(26px, 3.3vw, 48px); font-weight: 500; line-height: 1.2; letter-spacing: -0.025em; }
+.motion .lit span { color: #D4D4D8; transition: color .2s; }
+.motion .lit span.on { color: var(--ink); }
+.rows { padding: 24px 0 clamp(88px, 10vw, 140px); overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; align-items: center; gap: 40px; white-space: nowrap; }
+.row span { font-size: clamp(48px, 7vw, 104px); line-height: 1.12; }
+.row .o { color: transparent; -webkit-text-stroke: 1.5px #A1A1AA; }
+.row .b { color: var(--blue); }
+
+/* ── clean ── */
+.clean { background: var(--ink); color: #F4F4F5; }
+.clean .stage, .adobe .stage { display: flex; align-items: center; }
+.split { width: 100%; padding-top: 64px; padding-bottom: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 48px clamp(40px, 6vw, 96px); }
+.split > :first-child { flex: 1 1 360px; display: flex; flex-direction: column; gap: 24px; }
+.split > :last-child { flex: 1.3 1 460px; min-width: 0; }
+.clean p { max-width: 420px; color: #A1A1AA; }
+.ledger li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; padding: 20px 0; border-top: 1px solid #27272A; }
+.ledger .nm { font-size: clamp(30px, 3.4vw, 48px); line-height: 1.05; color: #FFFFFF; }
+.ledger .st { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: #71717A; }
+.ledger svg { display: none; }
+.ledger li.ok .st { color: #74D69A; } .ledger li.ok .i-ok { display: block; }
+.ledger li.fix .st { color: #9DB0FF; } .ledger li.fix .i-fix { display: block; }
+.ledger li.gone .st { color: #FF8F84; } .ledger li.gone .i-gone { display: block; }
+
+/* ── adobe ── */
+.adobe .stage { overflow: hidden; }
+.adobe p { max-width: 420px; color: #3F3F46; }
+.doc-wrap { position: relative; padding: 24px 0; }
+.doc-card { background: #F4F4F5; border-radius: 20px; padding: clamp(28px, 4vw, 56px); }
+.doc { background: #FFFFFF; border-radius: 4px; box-shadow: 0 1px 2px rgba(10,10,10,.06), 0 24px 48px -24px rgba(10,10,10,.25); padding: clamp(28px, 4vw, 48px); display: flex; flex-direction: column; gap: 14px; transition: opacity .3s; }
+.pill { position: absolute; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--blue); color: #FFFFFF; font-size: 13px; font-weight: 500; transition: background .3s; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #FFFFFF; }
+.pill.closed { background: #71717A; }
+@media (max-width: 759px) { .pill { position: static; margin: 12px 8px 0 0; } }
+
+/* ── find ── */
+.find { background: #EEF1FD; padding: clamp(88px, 11vw, 150px) 0; }
+.find h2 { max-width: 900px; }
+.find > .wrap > p { margin-top: 24px; max-width: 560px; color: #3F3F46; }
+.search { margin-top: clamp(40px, 5vw, 64px); background: #FFFFFF; border: 2px solid var(--ink); border-radius: 18px; min-height: 76px; padding: clamp(14px, 2vw, 20px) clamp(18px, 2.4vw, 28px); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.chip { font-size: clamp(16px, 2vw, 24px); padding: 6px 12px; border-radius: 8px; background: #E0E6FB; color: #1E3BB0; }
+.caret { width: 2px; height: 30px; background: var(--blue); }
+.results { margin-top: 36px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 48px; min-height: 90px; }
+.results span { font-size: clamp(36px, 4.6vw, 64px); line-height: 1.1; }
+
+/* ── studio ── */
+.studio { background: var(--blue); color: #FFFFFF; }
+.sd-head { position: absolute; left: 0; right: 0; top: clamp(56px, 9vw, 112px); padding: 0 24px; text-align: center; }
+.sd-head h2 { font-size: clamp(48px, 7vw, 108px); font-weight: 600; line-height: .9; letter-spacing: -0.05em; }
+.sd-head p { margin: 24px auto 0; max-width: 520px; color: #E4E9FF; }
+.sd-shot { position: absolute; left: 50%; top: 50%; width: min(1136px, 90%); aspect-ratio: 1200 / 720; border-radius: 36px; overflow: hidden; background: #FFFFFF; box-shadow: 0 40px 80px -40px rgba(0,0,0,.5); transform: translate3d(-50%, calc(-50% + 230px), 0) scale(.55); }
+.sd-shot { container-type: inline-size; }
+.sd-shot img { width: 100%; height: 100%; object-fit: cover; object-position: right top; }
+/* ponytail: the screenshot predates the rename; this paints the sidebar name over it. Retake the shot and delete this. */
+.sd-name { position: absolute; left: 0; top: 0; width: 16.7cqw; padding: 1.4cqw 1.53cqw; background: #1C1917; color: #FFFFFF; font-weight: 600; font-size: 1.18cqw; line-height: 1.2; }
+.sd-name small { display: block; font-weight: 400; font-size: .78cqw; color: #A8A29E; margin-top: .2cqw; }
+.feed { background: var(--blue); color: #FFFFFF; }
+.feed .wrap { padding-top: clamp(40px, 5vw, 72px); padding-bottom: clamp(88px, 10vw, 140px); display: flex; flex-wrap: wrap; gap: 40px clamp(40px, 6vw, 96px); }
+.feed .lead { flex: 1 1 300px; display: flex; flex-direction: column; gap: 20px; }
+.feed h3 { font-size: clamp(30px, 3.4vw, 48px); font-weight: 600; line-height: 1; letter-spacing: -0.04em; }
+.feed .lead p { max-width: 380px; color: #DCE3FF; font-size: 16px; }
+.events { flex: 1.6 1 520px; min-width: 0; background: #FFFFFF; color: var(--ink); border-radius: 16px; overflow: hidden; }
+.events li { display: flex; align-items: center; gap: 16px; padding: 18px 24px; border-bottom: 1px solid #F0F0F1; }
+.events li:last-child { border-bottom: 0; }
+.tag { flex: none; min-width: 64px; text-align: center; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #F4F4F5; color: #3F3F46; }
+.tag.admin { background: #E8EDFD; color: #1E3BB0; }
+.tag.system { background: #FEF3C7; color: #78350F; }
+.events .tx { flex: 1; min-width: 0; font-size: 15px; line-height: 1.4; }
+.events time { flex: none; font-size: 12px; color: #71717A; }
+
+/* ── box / extras ── */
+.box { padding-top: clamp(88px, 11vw, 150px); padding-bottom: clamp(88px, 11vw, 150px); overflow: hidden; }
+.box h2 { margin-bottom: clamp(32px, 4vw, 56px); }
+.box li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 32px; padding: 22px 0; border-top: 1px solid #E4E4E7; }
+.box .nm { font-size: clamp(34px, 4vw, 56px); line-height: 1.05; }
+.box .ds { color: #52525B; font-size: 16px; }
+.extras { background: var(--ink); color: #F4F4F5; }
+.extras .wrap { padding-top: clamp(80px, 10vw, 128px); padding-bottom: clamp(80px, 10vw, 128px); display: flex; flex-wrap: wrap; gap: 40px clamp(40px, 6vw, 96px); }
+.extras .wrap > div { flex: 1 1 340px; }
+.extras h2 { font-size: clamp(36px, 4.4vw, 60px); }
+.extras .wrap > div p { margin-top: 20px; max-width: 360px; color: #A1A1AA; font-size: 15px; }
+.extras ul { flex: 1.4 1 460px; min-width: 0; }
+.extras li { display: flex; align-items: baseline; gap: 28px; padding: 18px 0; border-top: 1px solid #27272A; font-size: 20px; }
+.extras kbd { flex: 0 0 120px; font: 13px 'Geist Mono', ui-monospace, monospace; }
+.extras kbd span { padding: 5px 9px; border: 1px solid #52525B; border-radius: 6px; box-shadow: 0 2px 0 #52525B; }
+
+/* ── download ── */
+.cta { background: var(--blue); color: #FFFFFF; }
+.cw { position: absolute; line-height: 1; white-space: nowrap; color: #FFFFFF; }
+.cw.o { color: transparent; -webkit-text-stroke: 1.5px rgba(255,255,255,.6); }
+.cw.d { color: rgba(255,255,255,.35); }
+.cta-copy { position: absolute; left: clamp(20px, 6.6vw, 96px); right: clamp(20px, 4vw, 56px); bottom: clamp(48px, 11%, 96px); max-width: 700px; display: flex; flex-direction: column; gap: 28px; }
+.cta h2 { font-size: clamp(56px, 8vw, 120px); font-weight: 600; line-height: .9; letter-spacing: -0.05em; transform-origin: 0 100%; }
+.cta-copy > div { display: flex; flex-direction: column; gap: 24px; }
+.cta-copy p { max-width: 480px; color: #E4E9FF; }
+.cta-copy p a { color: #FFFFFF; text-underline-offset: 3px; }
+
+footer .wrap { padding-top: 32px; padding-bottom: 40px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; font-size: 14px; color: #52525B; }
+footer nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+footer .gh { color: var(--ink); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<!-- SCENE 1 · HERO: the wall flies apart and the app rises out of it -->
+<section class="pin hero" id="hero" style="--run: 1200px">
+  <div class="stage fixed-stage" id="hero-stage">
+    <button type="button" class="word dim hide-sm" data-d=".2" style="left: 23%; top: 96px; font-family: var(--f-fr); font-size: clamp(25px, 4.17vw, 60px)" aria-hidden="true" tabindex="-1">ẞ</button>
+    <button type="button" class="word dim hide-sm" data-d=".2" style="left: 90%; top: 300px; font-family: var(--f-sy); font-size: clamp(21px, 3.47vw, 50px)" aria-hidden="true" tabindex="-1">Rg</button>
+    <button type="button" class="word dim hide-sm" data-d=".2" style="left: 61%; top: 770px; font-family: var(--f-is); font-size: clamp(38px, 6.25vw, 90px)" aria-hidden="true" tabindex="-1">&amp;</button>
+    <button type="button" class="word" aria-pressed="true" data-d=".6" style="left: 6.7%; top: 130px; font-family: var(--f-fr); font-size: clamp(50px, 8.33vw, 120px)">Fraunces</button>
+    <button type="button" class="word off" aria-pressed="false" data-d=".9" style="left: 43%; top: 70px; font-family: var(--f-bb); font-size: clamp(63px, 10.42vw, 150px)">BEBAS</button>
+    <button type="button" class="word" aria-pressed="true" data-d=".5" style="left: 73.6%; top: 150px; font-family: var(--f-cv); font-size: clamp(46px, 7.64vw, 110px)">Caveat</button>
+    <button type="button" class="word mid" aria-pressed="true" data-d=".8" style="left: 34.7%; top: 270px; font-family: var(--f-sy); font-size: clamp(40px, 6.67vw, 96px)">Syne</button>
+    <button type="button" class="word off mid" aria-pressed="false" data-d=".4" style="left: 61%; top: 330px; font-family: var(--f-dm); font-style: italic; font-size: clamp(40px, 6.67vw, 96px)">Display</button>
+    <button type="button" class="word off mid" aria-pressed="false" data-d=".3" style="left: 6.7%; top: 300px; font-family: var(--f-sg); font-size: clamp(37px, 6.11vw, 88px)">Grotesk</button>
+    <button type="button" class="word hide-sm" aria-pressed="true" data-d=".7" style="left: 66.7%; top: 520px; font-family: var(--f-br); font-weight: 700; font-size: clamp(39px, 6.39vw, 92px)">Bricolage</button>
+    <button type="button" class="word off hide-sm" aria-pressed="false" data-d="1" style="left: 78.5%; top: 650px; font-family: var(--f-is); font-style: italic; font-size: clamp(59px, 9.72vw, 140px)">Serif</button>
+
+    <header>
+      <a href="./" aria-label="Glyphyard, home" style="display: flex; align-items: center; min-height: 44px;"><img src="assets/glyphyard-lockup.svg" alt="Glyphyard" width="148" height="28" style="height: 28px; width: auto; filter: invert(1);"></a>
+      <nav aria-label="Main">
+        <a class="nv hide-sm" href="#features">Features</a>
+        <a class="nv hide-sm" href="#studio">For studios</a>
+        <a class="nv" href="#download">Download</a>
+        <a class="nv gh" href="https://github.com/YongkyA23/glyphyard"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>GitHub</a>
+      </nav>
+    </header>
+
+    <div class="hero-copy anim" id="hero-copy">
+      <h1>Every font you own.<br>On when you need it.</h1>
+      <p>Click a word to switch it on or off. Glyphyard does the same for every font on your Windows PC or Mac, hundreds at a time.</p>
+      <div class="btns">
+        <a class="btn btn-w" data-dl="win" href="https://github.com/YongkyA23/glyphyard/releases/latest">Download for Windows</a>
+        <a class="btn btn-o" href="#download">macOS</a>
+      </div>
+    </div>
+    <span class="count mono hide-sm anim" id="count"></span>
+
+    <figure class="shot anim" id="shot">
+      <div class="titlebar">
+        <span style="font-weight: 500;">Glyphyard</span>
+        <span aria-hidden="true" style="display: flex; gap: 20px; align-items: center;">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#57534E" stroke-width="1"><path d="M0 5h10"></path></svg>
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#57534E" stroke-width="1"><rect x=".5" y=".5" width="9" height="9"></rect></svg>
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#57534E" stroke-width="1"><path d="M0 0l10 10M10 0L0 10"></path></svg>
+        </span>
+      </div>
+      <img src="assets/library.png" width="1440" height="900" alt="The Glyphyard library: folders and collections in a sidebar, each font family with an on/off switch and a live preview.">
+    </figure>
+  </div>
+</section>
+
+<!-- SCENE 2 · SPEED: the paragraph lights up word by word -->
+<section class="pin speed" id="features" style="--run: 900px">
+  <div class="stage">
+    <div class="wrap">
+      <h2 class="anim" id="speed-h">Hundreds on<br>in seconds.</h2>
+      <p class="lit" id="lit">The switch flips the moment you click. Windows registers the files in the background. Add a folder and every subfolder shows up. Folders that move or go offline are followed, not lost.</p>
+    </div>
+  </div>
+</section>
+
+<div class="rows" id="rows" aria-hidden="true">
+  <div class="row anim" data-dir="-1" style="margin-left: -300px">
+    <span style="font-family: var(--f-fr)">Fraunces</span><span class="o" style="font-family: var(--f-bb)">Bebas Neue</span><span class="b" style="font-family: var(--f-cv)">Caveat</span><span style="font-family: var(--f-sy)">Syne</span><span class="o" style="font-family: var(--f-dm); font-style: italic">Display</span><span style="font-family: var(--f-sg)">Grotesk</span><span class="o" style="font-family: var(--f-ab)">Archivo</span><span style="font-family: var(--f-is); font-style: italic">Serif</span>
+    <span style="font-family: var(--f-fr)">Fraunces</span><span class="o" style="font-family: var(--f-bb)">Bebas Neue</span><span class="b" style="font-family: var(--f-cv)">Caveat</span><span style="font-family: var(--f-sy)">Syne</span><span class="o" style="font-family: var(--f-dm); font-style: italic">Display</span><span style="font-family: var(--f-sg)">Grotesk</span>
+  </div>
+  <div class="row anim" data-dir="1" style="margin-left: -900px">
+    <span class="o" style="font-family: var(--f-br); font-weight: 700">Bricolage</span><span style="font-family: var(--f-ab)">Archivo Black</span><span class="o" style="font-family: var(--f-fr)">Fraunces</span><span class="b" style="font-family: var(--f-is); font-style: italic">Instrument</span><span style="font-family: var(--f-bb)">BEBAS</span><span class="o" style="font-family: var(--f-sy)">Syne</span><span style="font-family: var(--f-cv)">Caveat</span><span class="o" style="font-family: var(--f-sg)">Grotesk</span>
+    <span class="o" style="font-family: var(--f-br); font-weight: 700">Bricolage</span><span style="font-family: var(--f-ab)">Archivo Black</span><span class="o" style="font-family: var(--f-fr)">Fraunces</span><span class="b" style="font-family: var(--f-is); font-style: italic">Instrument</span><span style="font-family: var(--f-bb)">BEBAS</span>
+  </div>
+  <div class="row anim" data-dir="-1" style="margin-left: -300px">
+    <span style="font-family: var(--f-dm)">DM Serif</span><span class="o" style="font-family: var(--f-cv)">Caveat</span><span style="font-family: var(--f-sg)">Space Grotesk</span><span class="o" style="font-family: var(--f-is)">Serif</span><span class="b" style="font-family: var(--f-sy)">Syne</span><span style="font-family: var(--f-br); font-weight: 700">Bricolage</span><span class="o" style="font-family: var(--f-bb)">BEBAS</span><span style="font-family: var(--f-fr)">Fraunces</span>
+    <span style="font-family: var(--f-dm)">DM Serif</span><span class="o" style="font-family: var(--f-cv)">Caveat</span><span style="font-family: var(--f-sg)">Space Grotesk</span><span class="o" style="font-family: var(--f-is)">Serif</span><span class="b" style="font-family: var(--f-sy)">Syne</span>
+  </div>
+  <div class="row anim" data-dir="1" style="margin-left: -900px">
+    <span class="o" style="font-family: var(--f-is)">Instrument</span><span style="font-family: var(--f-bb)">Bebas Neue</span><span class="o" style="font-family: var(--f-ab)">Archivo Black</span><span style="font-family: var(--f-dm); font-style: italic">Display</span><span class="o" style="font-family: var(--f-fr)">Fraunces</span><span class="b" style="font-family: var(--f-br); font-weight: 700">Bricolage</span><span style="font-family: var(--f-sy)">Syne</span><span class="o" style="font-family: var(--f-cv)">Caveat</span>
+    <span class="o" style="font-family: var(--f-is)">Instrument</span><span style="font-family: var(--f-bb)">Bebas Neue</span><span class="o" style="font-family: var(--f-ab)">Archivo Black</span><span style="font-family: var(--f-dm); font-style: italic">Display</span><span class="o" style="font-family: var(--f-fr)">Fraunces</span>
+  </div>
+</div>
+
+<!-- SCENE 3 · SELF-REPAIR: the startup check runs as you scroll -->
+<section class="pin soft clean" id="clean" style="--run: 1000px">
+  <div class="stage">
+    <div class="wrap split">
+      <div>
+        <h2 class="big">It cleans up<br>after itself.</h2>
+        <p>Font managers tend to leave dead registry entries behind. Glyphyard keeps a ledger of every font it turned on and checks it against the system each time it starts. Missing fonts go back. Stale entries come out. No admin rights needed.</p>
+        <span class="mono" id="clean-count" style="font-size: 13px; color: #A1A1AA;">Checked 6 of 6. All in order.</span>
+      </div>
+      <ol class="ledger">
+        <li class="anim ok" data-kind="ok" data-done="registered"><span class="nm" style="font-family: var(--f-fr)">Fraunces</span><span class="st mono"><svg class="i-ok" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><svg class="i-fix" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 5v6h-6"></path></svg><svg class="i-gone" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="lb">registered</span></span></li>
+        <li class="anim fix" data-kind="fix" data-done="was missing, registered again"><span class="nm" style="font-family: var(--f-dm)">DM Serif Display</span><span class="st mono"><svg class="i-ok" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><svg class="i-fix" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 5v6h-6"></path></svg><svg class="i-gone" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="lb">was missing, registered again</span></span></li>
+        <li class="anim gone" data-kind="gone" data-done="file gone, entry removed"><span class="nm" style="font-family: var(--f-ab)">Archivo Black</span><span class="st mono"><svg class="i-ok" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><svg class="i-fix" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 5v6h-6"></path></svg><svg class="i-gone" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="lb">file gone, entry removed</span></span></li>
+        <li class="anim ok" data-kind="ok" data-done="registered"><span class="nm" style="font-family: var(--f-cv)">Caveat</span><span class="st mono"><svg class="i-ok" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><svg class="i-fix" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 5v6h-6"></path></svg><svg class="i-gone" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="lb">registered</span></span></li>
+        <li class="anim fix" data-kind="fix" data-done="was missing, registered again"><span class="nm" style="font-family: var(--f-bb)">Bebas Neue</span><span class="st mono"><svg class="i-ok" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><svg class="i-fix" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 5v6h-6"></path></svg><svg class="i-gone" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="lb">was missing, registered again</span></span></li>
+        <li class="anim ok" data-kind="ok" data-done="registered"><span class="nm" style="font-family: var(--f-sy)">Syne</span><span class="st mono"><svg class="i-ok" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><svg class="i-fix" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 5v6h-6"></path></svg><svg class="i-gone" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="lb">registered</span></span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- SCENE 4 · ADOBE: open the file, fonts come on; close it, they go off -->
+<section class="pin soft adobe" id="adobe" style="--run: 1000px">
+  <div class="stage">
+    <div class="wrap split">
+      <div>
+        <h2 class="big">Open the file.<br>The fonts are<br>already on.</h2>
+        <p>Plug-ins for Photoshop, Illustrator and InDesign switch on what a document needs when it opens, and switch it off again when it closes. They install even without the Creative Cloud desktop app.</p>
+        <span class="mono" id="ad-cap" style="font-size: 13px; color: var(--blue);">Open in InDesign. 3 fonts switched on.</span>
+      </div>
+      <div class="doc-wrap">
+        <div class="doc-card anim" id="ad-card">
+          <div class="doc" id="ad-doc">
+            <span class="mono" id="ad-file" style="font-size: 12px; color: #71717A;">autumn-menu.indd · open</span>
+            <span style="font-family: var(--f-fr); font-weight: 600; font-size: clamp(40px, 4.4vw, 64px); line-height: 1; letter-spacing: -0.02em;">Autumn Menu</span>
+            <span style="font-family: var(--f-cv); font-size: 30px; color: var(--blue);">served from six till late</span>
+            <span style="font-family: var(--f-br); font-weight: 500; font-size: 16px; line-height: 1.5; color: #3F3F46; max-width: 360px;">Roast squash, brown butter, sage. Mussels with cider and leeks. Apple tart with salted caramel.</span>
+          </div>
+        </div>
+        <span class="pill anim" style="right: -8px; top: 64px;">Fraunces <span class="ps">turned on</span></span>
+        <span class="pill anim" style="right: 40px; top: 46%;">Caveat <span class="ps">turned on</span></span>
+        <span class="pill anim" style="left: -8px; bottom: 40px;">Bricolage Grotesque <span class="ps">turned on</span></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FIND: the query types itself as the section comes up -->
+<section class="find" id="find">
+  <div class="wrap">
+    <h2 class="big">Find the one you half remember.</h2>
+    <p>Filter by category, tag or licence. Ask which fonts have a ẞ. Or write the search the way you think about it.</p>
+    <div class="search" aria-label="Example search">
+      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0A0A0A" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+      <span class="chip mono anim">tag:headline</span>
+      <span class="chip mono anim">weight:&gt;600</span>
+      <span class="chip mono anim">category:sans</span>
+      <span class="caret" aria-hidden="true"></span>
+    </div>
+    <div class="results">
+      <span class="anim" style="font-family: var(--f-ab)">Archivo Black</span>
+      <span class="anim" style="font-family: var(--f-sy); font-weight: 800">Syne</span>
+      <span class="anim" style="font-family: var(--f-br); font-weight: 700">Bricolage</span>
+      <span class="anim" style="font-family: var(--f-bb); font-size: clamp(40px, 5vw, 72px)">Bebas Neue</span>
+    </div>
+  </div>
+</section>
+
+<!-- SCENE 5 · STUDIO: the dashboard grows to fill the screen -->
+<section class="pin studio" id="studio" style="--run: 1000px">
+  <div class="stage fixed-stage">
+    <div class="sd-head anim" id="sd-head">
+      <h2>One admin.<br>Every desk.</h2>
+      <p>Each install reports to a server you run, so you change things from your desk instead of walking over to theirs.</p>
+    </div>
+    <div class="sd-shot anim" id="sd-shot">
+      <img src="assets/admin-overview.png" width="1440" height="900" alt="The admin overview: installs, people online, name changes, overrides and failed activations, with recent activity and what needs attention."><span class="sd-name" aria-hidden="true">Glyphyard<small>Admin</small></span>
+    </div>
+  </div>
+</section>
+
+<section class="feed" id="feed">
+  <div class="wrap">
+    <div class="lead">
+      <h3>What your morning looks like.</h3>
+      <p>Turn fonts on for the whole studio, block one everywhere, see who switched something off, and send a new typeface to people who haven’t even installed yet. It runs as one Rust binary on your own server, and nobody signs up for anything.</p>
+    </div>
+    <ol class="events">
+      <li class="anim"><span class="tag admin">Admin</span><span class="tx">You turned on Space Grotesk for 12 people</span><time class="mono">08:58</time></li>
+      <li class="anim"><span class="tag admin">Admin</span><span class="tx">You sent Fraunces to everyone, including installs that come later</span><time class="mono">09:04</time></li>
+      <li class="anim"><span class="tag">User</span><span class="tx">Sari Wulandari turned off Fraunces, which you turned on</span><time class="mono">09:12</time></li>
+      <li class="anim"><span class="tag admin">Admin</span><span class="tx">You blocked Comic Sans on every computer</span><time class="mono">09:15</time></li>
+      <li class="anim"><span class="tag system">System</span><span class="tx">Montserrat Bold failed to activate for Rizky Pratama: file missing</span><time class="mono">09:31</time></li>
+      <li class="anim"><span class="tag">User</span><span class="tx">A new install named itself Budi Santoso</span><time class="mono">09:40</time></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ALSO IN THE BOX -->
+<section class="wrap box" id="box">
+  <h2 class="big">Also in the box.</h2>
+  <ul>
+    <li class="anim"><span class="nm" style="font-family: var(--f-sy)">Auto-organize</span><span class="ds">Copies, old versions, name clashes. All undoable.</span></li>
+    <li class="anim"><span class="nm" style="font-family: var(--f-fr)">Collections</span><span class="ds">Nested, exported as ZIP or a PDF specimen.</span></li>
+    <li class="anim"><span class="nm" style="font-family: var(--f-br)">Project sets</span><span class="ds">A client’s fonts, on and off together.</span></li>
+    <li class="anim"><span class="nm" style="font-family: var(--f-dm); font-style: italic">Fonts in a PDF</span><span class="ds">See what a PDF uses, turn on what you have.</span></li>
+    <li class="anim"><span class="nm" style="font-family: var(--f-sg)">Google Fonts</span><span class="ds">Browse and install in one click.</span></li>
+    <li class="anim"><span class="nm" style="font-family: var(--f-cv)">Playground</span><span class="ds">Pair type, then copy the CSS.</span></li>
+    <li class="anim"><span class="nm" style="font-family: var(--f-bb)">LICENCE LABELS</span><span class="ds">Licensed, personal, client or unknown, per family.</span></li>
+  </ul>
+</section>
+
+<!-- EXTRAS -->
+<section class="extras" id="extras">
+  <div class="wrap">
+    <div>
+      <h2 class="big">Things we left out of the menu.</h2>
+      <p>One setting switches them all off, and they keep still when your system asks for reduced motion.</p>
+    </div>
+    <ul>
+      <li class="anim"><kbd><span>logo ×5</span></kbd><span>Font roulette</span></li>
+      <li class="anim"><kbd><span>version ×3</span></kbd><span>Two games, Kern it and Name that font</span></li>
+      <li class="anim"><kbd><span>hold Space</span></kbd><span>The family as a poster</span></li>
+      <li class="anim"><kbd><span>comic sans</span></kbd><span style="color: #A1A1AA">Search it and see</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- SCENE 6 · DOWNLOAD: the words fly back in -->
+<section class="pin cta" id="download" style="--run: 600px">
+  <div class="stage fixed-stage">
+    <span class="cw o anim" data-from="1" aria-hidden="true" style="left: 66%; top: 70px; font-family: var(--f-bb); font-size: clamp(101px, 16.67vw, 240px)">ON</span>
+    <span class="cw anim" data-from="-1" aria-hidden="true" style="left: 52%; top: 250px; font-family: var(--f-is); font-style: italic; font-size: clamp(71px, 11.81vw, 170px)">Aa</span>
+    <span class="cw d anim hide-sm" data-from="1" aria-hidden="true" style="left: 80%; top: 360px; font-family: var(--f-cv); font-size: clamp(46px, 7.64vw, 110px)">yard</span>
+    <span class="cw o anim hide-sm" data-from="-1" aria-hidden="true" style="left: 40%; top: 80px; font-family: var(--f-sy); font-size: clamp(38px, 6.25vw, 90px)">Syne</span>
+    <span class="cw d anim hide-sm" data-from="1" aria-hidden="true" style="left: 70%; top: 560px; font-family: var(--f-fr); font-size: clamp(34px, 5.56vw, 80px)">Fraunces</span>
+    <div class="cta-copy">
+      <h2 class="anim" id="cta-h">Switch it on.</h2>
+      <div class="anim" id="cta-b">
+        <p>Free and open source under AGPL-3.0. Windows 10 and 11. macOS on Apple Silicon, or <a data-dl="mac-intel" href="https://github.com/YongkyA23/glyphyard/releases/latest">the Intel build</a>. Running it for a studio? <a href="https://github.com/YongkyA23/glyphyard/blob/main/docs/deploy.md">Set up the server</a>.</p>
+        <div class="btns">
+          <a class="btn btn-w" data-dl="win" href="https://github.com/YongkyA23/glyphyard/releases/latest"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path></svg>Windows</a>
+          <a class="btn btn-w" data-dl="mac-arm" href="https://github.com/YongkyA23/glyphyard/releases/latest"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path></svg>macOS</a>
+          <a class="btn btn-o gh" href="https://github.com/YongkyA23/glyphyard"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>View on GitHub</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <img src="assets/glyphyard-lockup.svg" alt="Glyphyard" width="127" height="24" style="height: 24px; width: auto;">
+    <nav aria-label="Footer">
+      <a class="nv" href="https://github.com/YongkyA23/glyphyard#readme">Docs</a>
+      <a class="nv" href="https://github.com/YongkyA23/glyphyard/releases">Releases</a>
+      <a class="nv" href="https://github.com/YongkyA23/glyphyard/blob/main/docs/deploy.md">Server setup</a>
+    </nav>
+    <a class="nv gh" href="https://github.com/YongkyA23/glyphyard"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>Open source on GitHub</a>
+  </div>
+</footer>
+
+<script src="landing.js"></script>
+</body>
+</html>
