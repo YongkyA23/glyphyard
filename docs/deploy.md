@@ -14,6 +14,7 @@ plus a static DHCP lease so the server keeps `<server-lan-ip>`.
 ```
 ~/typeshelf/bin/typeshelf-server    Linux binary (cross-compiled on Windows, see below)
 ~/typeshelf/static/                 admin UI (apps/admin-ui build)
+~/typeshelf/static/glyphyard/       landing page (web/landing), served at /glyphyard/
 ~/typeshelf/data/                   SQLite DB + shared library files (back this up)
 ~/.config/systemd/user/typeshelf.service   serve --host <server-lan-ip> --port 8095 --public-url https://fonts.example.com (user service, no sudo)
 ```
@@ -50,7 +51,8 @@ cargo zigbuild -p typeshelf-server --release --target x86_64-unknown-linux-gnu.2
 cd apps/admin-ui; bun run build   # → apps/server/static
 ```
 Upload the binary to `~/typeshelf/bin/` and `apps/server/static/*` to `~/typeshelf/static/`, then
-`systemctl --user restart typeshelf`.
+`systemctl --user restart typeshelf`. Don't empty `~/typeshelf/static/` first: the landing page lives in
+`static/glyphyard/`. To update the landing page, upload `web/landing/*` there; no restart needed.
 
 ## Installer for this server
 ```
